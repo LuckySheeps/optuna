@@ -1,12 +1,9 @@
-name: Checks
-
+name: CI Repair 28 isolated evaluation
 on:
   push:
-    branches:
-      - master
-  pull_request: {}
-  schedule:
-    - cron: '0 23 * * SUN-THU'
+    branches: [ci-repair-1220-28-control, ci-repair-1220-28-selected]
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/master' && github.run_number || github.ref }}
@@ -15,14 +12,71 @@ concurrency:
 jobs:
   checks:
     if: (github.event_name == 'schedule' && github.repository == 'optuna/optuna') || (github.event_name != 'schedule')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
-    - uses: actions/checkout@v3
-
-    - uses: actions/setup-python@v4
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
-        python-version: 3.8
+        persist-credentials: false
+
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: "3.8.18"
+    - name: Reproduce the failure log environment
+      shell: bash
+      run: |
+        set -euo pipefail
+        python -c "import sys; assert sys.version_info[:3] == (3, 8, 18)"
+        cat > "$RUNNER_TEMP/ci-pins.txt" <<'PINS'
+        alembic==1.13.1
+        black==23.12.1
+        blackdoc==0.3.9
+        cffi==1.16.0
+        click==8.1.7
+        colorlog==6.8.0
+        cryptography==41.0.7
+        flake8==6.1.0
+        greenlet==3.0.3
+        importlib-metadata==7.0.1
+        importlib-resources==6.1.1
+        isort==5.13.2
+        mako==1.3.0
+        markdown-it-py==3.0.0
+        markupsafe==2.1.3
+        mccabe==0.7.0
+        mdurl==0.1.2
+        more-itertools==10.1.0
+        mypy==1.8.0
+        mypy-boto3-s3==1.34.0
+        mypy-extensions==1.0.0
+        numpy==1.24.4
+        packaging==23.2
+        pathspec==0.12.1
+        pip==23.3.2
+        pipdeptree==2.13.1
+        platformdirs==4.1.0
+        pycodestyle==2.11.1
+        pycparser==2.21
+        pyflakes==3.1.0
+        pygments==2.17.2
+        pyyaml==6.0.1
+        rich==13.7.0
+        setuptools==69.0.3
+        sqlalchemy==2.0.23
+        tomli==2.0.1
+        tqdm==4.66.1
+        types-pyopenssl==23.3.0.0
+        types-pyyaml==6.0.12.12
+        types-redis==4.6.0.11
+        types-setuptools==69.0.0.0
+        types-tqdm==4.66.0.5
+        typing-extensions==4.9.0
+        wheel==0.42.0
+        zipp==3.17.0
+        PINS
+        sha256sum "$RUNNER_TEMP/ci-pins.txt"
+        echo "PIP_CONSTRAINT=$RUNNER_TEMP/ci-pins.txt" >> "$GITHUB_ENV"
+        python -m pip install -c "$RUNNER_TEMP/ci-pins.txt" setuptools==69.0.3 wheel==0.42.0
 
     - name: Install
       run: |
